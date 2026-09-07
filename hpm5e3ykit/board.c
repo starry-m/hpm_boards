@@ -19,7 +19,9 @@
 #include "hpm_usb_drv.h"
 #include "hpm_pcfg_drv.h"
 #include "hpm_esc_drv.h"
-
+#if defined(CONFIG_ENET_PHY) && CONFIG_ENET_PHY
+#include "hpm_enet_phy_port.h"
+#endif
 /**
  * @brief FLASH configuration option definitions:
  * option[0]:
@@ -429,8 +431,8 @@ void board_init_clock(void)
     clock_connect_group_to_cpu(0, 0);
 
     /* Bump up DCDC voltage to 1275mv */
-    pcfg_dcdc_set_voltage(HPM_PCFG, 1275);
-    pcfg_dcdc_switch_to_dcm_mode(HPM_PCFG);
+   // pcfg_dcdc_set_voltage(HPM_PCFG, 1275);
+    //pcfg_dcdc_switch_to_dcm_mode(HPM_PCFG);
 
     /* Configure PLL0 Post Divider */
     pllctlv2_set_postdiv(HPM_PLLCTLV2, pllctlv2_pll0, pllctlv2_clk0, pllctlv2_div_1p0);    /* PLL0CLK0: 480MHz */
@@ -605,6 +607,77 @@ hpm_stat_t board_reset_enet_phy(ENET_Type *ptr)
 
     return status_success;
 }
+
+
+
+#if defined(CONFIG_ENET_PHY) && CONFIG_ENET_PHY
+static hpm_stat_t board_get_enet_phy_config(ENET_Type *ptr, hpm_enet_phy_port_config_t *phy_config)
+{
+    if ((ptr != HPM_ENET0) || (phy_config == NULL)) {
+        return status_invalid_argument;
+    }
+
+    phy_config->base = ptr;
+#if defined(__USE_RTL8211) && __USE_RTL8211
+    phy_config->type = hpm_enet_phy_rtl8211;
+#elif defined(__USE_JL1111) && __USE_JL1111
+    phy_config->type = hpm_enet_phy_jl1111;
+#else
+    return status_invalid_argument;
+#endif
+    phy_config->addr = HPM_ENET_PHY_USE_DEFAULT_ADDR;
+    phy_config->rmii_refclk_dir = 0;
+    phy_config->init_flags = 0;
+#if defined(HPM_ENET_RGMII) && HPM_ENET_RGMII
+    phy_config->interface = BOARD_ENET_RGMII_PHY_ITF;
+#elif defined(HPM_ENET_RMII) && HPM_ENET_RMII
+    phy_config->interface = BOARD_ENET_RMII_PHY_ITF;
+    if (hpm_enet_phy_port_needs_rmii_refclk(phy_config->interface)) {
+        phy_config->rmii_refclk_dir = BOARD_ENET_RMII_INT_REF_CLK;
+    }
+#elif defined(HPM_ENET_MII) && HPM_ENET_MII
+    phy_config->interface = BOARD_ENET_MII_PHY_ITF;
+#else
+    return status_invalid_argument;
+#endif
+
+    return status_success;
+}
+
+hpm_stat_t board_init_enet_phy(ENET_Type *ptr)
+{
+    hpm_enet_phy_port_config_t phy_config;
+    hpm_stat_t stat;
+
+    stat = board_get_enet_phy_config(ptr, &phy_config);
+    if (stat != status_success) {
+        return stat;
+    }
+
+    return hpm_enet_phy_port_init(&phy_config);
+}
+
+void board_get_enet_phy_status(uint8_t idx, void *status)
+{
+    hpm_enet_phy_port_config_t phy_config;
+
+    if ((idx != 0U) || (status == NULL)) {
+        return;
+    }
+
+    if (board_get_enet_phy_config(HPM_ENET0, &phy_config) != status_success) {
+        return;
+    }
+
+    (void) hpm_enet_phy_port_get_status(&phy_config, (enet_phy_status_t *)status);
+}
+
+#endif
+
+
+
+
+
 
 uint8_t board_get_enet_dma_pbl(ENET_Type *ptr)
 {

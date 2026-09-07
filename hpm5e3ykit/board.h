@@ -302,8 +302,11 @@
 #define BOARD_ENET_RMII_PPS0_PINOUT    (0)
 
 #define BOARD_ENET_MII_RST_GPIO       HPM_GPIO0
-#define BOARD_ENET_MII_RST_GPIO_INDEX GPIO_DO_GPIOB
-#define BOARD_ENET_MII_RST_GPIO_PIN   (24U)
+#define BOARD_ENET_MII_RST_GPIO_INDEX GPIO_DI_GPIOW
+#define BOARD_ENET_MII_RST_GPIO_PIN   (12U)
+
+#define BOARD_ENET_MII_PHY_ITF        HPM_ENET_PHY_ITF_MII
+
 
 /* MOTOR */
 #define BOARD_MOTOR_CLK_NAME clock_mot0
@@ -691,7 +694,10 @@ hpm_stat_t board_init_enet_rgmii_clock_delay(ENET_Type *ptr);
 hpm_stat_t board_init_enet_ptp_clock(ENET_Type *ptr);
 hpm_stat_t board_enable_enet_irq(ENET_Type *ptr);
 hpm_stat_t board_disable_enet_irq(ENET_Type *ptr);
-
+#if defined(CONFIG_ENET_PHY) && CONFIG_ENET_PHY
+hpm_stat_t board_init_enet_phy(ENET_Type *ptr);
+void board_get_enet_phy_status(uint8_t idx, void *status);
+#endif
 /*
  * @brief Initialize PMP and PMA for but not limited to the following purposes:
  *      -- non-cacheable memory initialization
